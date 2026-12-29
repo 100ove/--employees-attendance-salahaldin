@@ -270,6 +270,7 @@ async function startScanner() {
   }
 }
 
+
 function onScanSuccess(decodedText) {
   const now = Date.now();
 
@@ -303,18 +304,28 @@ function onScanSuccess(decodedText) {
   window[callbackName] = function(result) {
     cleanup();
 
-    if (result && result.ok) {
+    const duplicate =
+      result &&
+      result.message === 'تم تسجيل حضور الموظف بالفعل اليوم';
+
+    if (result && (result.ok || duplicate)) {
+      const employeeName =
+        result.name || result.employeeName || '';
+
       const message =
-        (result.duplicate
+        (duplicate
           ? 'Attendance already recorded'
           : 'تم تسجيل الحضور') +
-        '\nEmployee name: ' + result.name +
+        '\nEmployee name: ' + employeeName +
         '\nEmployee ID: ' + result.employeeID +
-        '\nArrival time: ' + formatArrivalTime12(result.arrivalTime) +
-        '\nStatus: ' + result.status;
+        '\nArrival time: ' +
+        (result.arrivalTime
+          ? formatArrivalTime12(result.arrivalTime)
+          : '-') +
+        '\nStatus: ' + (result.status || '-');
 
       showStatus(
-        result.duplicate ? 'waiting' : 'success',
+        duplicate ? 'waiting' : 'success',
         message
       );
 
@@ -346,7 +357,3 @@ function onScanSuccess(decodedText) {
 
   document.body.appendChild(script);
 }
-</script>
-
-</body>
-</html>
