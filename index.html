@@ -1,0 +1,352 @@
+
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142b4a">
+  <title>QuickCheck - Salah Al-Din</title>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #142b4a;
+      --blue: #2457a7;
+      --teal: #0f766e;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: clamp(14px, 4vw, 34px);
+      font-family: Tahoma, Arial, sans-serif;
+      color: #1e293b;
+      background:
+        radial-gradient(ellipse at 12% 8%, rgba(20,184,166,.12), transparent 34%),
+        radial-gradient(ellipse at 92% 90%, rgba(37,99,235,.12), transparent 36%),
+        #f3f6fb;
+    }
+
+    .container {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      margin: clamp(12px, 4vh, 42px) auto;
+      padding: clamp(22px, 5vw, 34px);
+      overflow: hidden;
+      background: rgba(255,255,255,.97);
+      border: 1px solid #e2e8f0;
+      border-top: 5px solid var(--blue);
+      border-radius: 26px;
+      box-shadow: 0 22px 60px rgba(15,35,65,.10);
+    }
+
+    .company-logo {
+      display: block;
+      width: min(190px, 55%);
+      max-height: 150px;
+      object-fit: contain;
+      margin: 0 auto 18px;
+      border-radius: 14px;
+    }
+
+    h2 {
+      margin: 0 0 26px;
+      color: var(--navy);
+      text-align: center;
+      font-size: clamp(22px, 5vw, 27px);
+      font-weight: 800;
+      line-height: 1.6;
+    }
+
+    .department {
+      margin: -18px 0 24px;
+      color: var(--teal);
+      text-align: center;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    h2::after {
+      content: "";
+      display: block;
+      width: 58px;
+      height: 4px;
+      margin: 10px auto 0;
+      border-radius: 99px;
+      background: linear-gradient(90deg,#14b8a6,#2563eb);
+    }
+
+    #reader {
+      width: 100%;
+      min-height: 245px;
+      padding: 10px;
+      overflow: hidden;
+      border: 1px solid #e2eaf3;
+      border-radius: 20px;
+      background: #f1f5f9;
+    }
+
+    #reader video {
+      max-width: 100%;
+      border-radius: 14px;
+    }
+
+    button {
+      width: 100%;
+      min-height: 54px;
+      margin-top: 18px;
+      padding: 15px 20px;
+      border: 0;
+      border-radius: 15px;
+      background: linear-gradient(110deg,#1e40af,#176b78);
+      color: white;
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .65;
+      cursor: wait;
+    }
+
+    .status {
+      margin-top: 18px;
+      padding: 17px 18px;
+      border: 1px solid transparent;
+      border-radius: 16px;
+      text-align: center;
+      line-height: 1.9;
+      font-size: 15px;
+      font-weight: 600;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .waiting {
+      background: #f1f5f9;
+      border-color: #e2e8f0;
+      color: #475569;
+    }
+
+    .success {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #047857;
+    }
+
+    .error {
+      background: #fff1f2;
+      border-color: #fecdd3;
+      color: #be123c;
+    }
+
+    @media (max-width:480px) {
+      body { padding: 12px; }
+      .container {
+        margin: 12px auto;
+        padding: 20px 16px;
+        border-radius: 22px;
+      }
+      #reader { min-height: 220px; padding: 7px; }
+      .status { padding: 14px 12px; font-size: 14px; }
+    }
+  </style>
+</head>
+
+<body>
+<div class="container">
+
+  <img class="company-logo"
+    src="https://raw.githubusercontent.com/100ove/employees-attendance/main/watermarked_img_6493403581545221552%20%282%29.webp"
+    alt="Company logo">
+
+  <div class="department">Consumer Services - Salah Al-Din</div>
+  <h2>QR Attendance Reader</h2>
+
+  <div id="reader"></div>
+
+  <div id="status" class="status waiting">
+    Press Start Camera to begin
+  </div>
+
+  <button id="startButton" onclick="startScanner()">
+    Start Camera
+  </button>
+
+</div>
+
+<script>
+// رابط Apps Script المستقل لصلاح الدين فقط.
+const API_URL = 'https://script.google.com/macros/s/AKfycbz4xB0cQZrwiBAnnJQoVMLGo-5K4CqTaHuN5Dum9doWoH5sM9ialCQoDmcp3d-mNUvr/exec';
+
+let scanner = null;
+let processing = false;
+let lastCode = '';
+let lastTime = 0;
+
+function showStatus(type, message) {
+  const box = document.getElementById('status');
+  box.className = 'status ' + type;
+  box.textContent = message;
+}
+
+function formatArrivalTime12(timeValue) {
+  const raw = String(timeValue || '').trim();
+
+  const match = raw.match(
+    /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM?|PM?)?$/i
+  );
+
+  if (!match) return timeValue;
+
+  let hour = Number(match[1]);
+  const minutes = match[2];
+  const period = (match[3] || '').toUpperCase();
+
+  if (period) {
+    if (hour < 1 || hour > 12) return timeValue;
+    if (period.startsWith('P') && hour !== 12) hour += 12;
+    if (period.startsWith('A') && hour === 12) hour = 0;
+  } else if (hour < 0 || hour > 23) {
+    return timeValue;
+  }
+
+  const suffix = hour >= 12 ? 'PM' : 'AM';
+  const hour12 = hour % 12 || 12;
+
+  return String(hour12).padStart(2, '0') +
+    ':' + minutes + ' ' + suffix;
+}
+
+async function startScanner() {
+  const button = document.getElementById('startButton');
+
+  if (typeof Html5Qrcode === 'undefined') {
+    showStatus('error', 'Unable to load QR scanner library.');
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = 'Starting camera...';
+
+  try {
+    scanner = new Html5Qrcode('reader', {
+      formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE]
+    });
+
+    await scanner.start(
+      { facingMode: 'environment' },
+      {
+        fps: 10,
+        qrbox: { width: 250, height: 250 }
+      },
+      onScanSuccess
+    );
+
+    showStatus(
+      'success',
+      'Camera is active. Point it at the employee QR code.'
+    );
+
+    button.style.display = 'none';
+
+  } catch (error) {
+    scanner = null;
+    button.disabled = false;
+    button.textContent = 'Restart Camera';
+
+    showStatus(
+      'error',
+      'Unable to start the camera:\n' +
+      (error.message || String(error))
+    );
+  }
+}
+
+function onScanSuccess(decodedText) {
+  const now = Date.now();
+
+  if (processing) return;
+  if (decodedText === lastCode && now - lastTime < 3000) return;
+
+  processing = true;
+  lastCode = decodedText;
+  lastTime = now;
+
+  showStatus('waiting', 'Code scanned. Recording attendance...');
+
+  const callbackName =
+    'attendanceCallback_' + Date.now() + '_' +
+    Math.floor(Math.random() * 100000);
+
+  const script = document.createElement('script');
+
+  const timeout = setTimeout(function() {
+    cleanup();
+    showStatus('error', 'Connection timed out. Please try again.');
+    processing = false;
+  }, 15000);
+
+  function cleanup() {
+    clearTimeout(timeout);
+    delete window[callbackName];
+    script.remove();
+  }
+
+  window[callbackName] = function(result) {
+    cleanup();
+
+    if (result && result.ok) {
+      const message =
+        (result.duplicate
+          ? 'Attendance already recorded'
+          : 'تم تسجيل الحضور') +
+        '\nEmployee name: ' + result.name +
+        '\nEmployee ID: ' + result.employeeID +
+        '\nArrival time: ' + formatArrivalTime12(result.arrivalTime) +
+        '\nStatus: ' + result.status;
+
+      showStatus(
+        result.duplicate ? 'waiting' : 'success',
+        message
+      );
+
+    } else {
+      showStatus(
+        'error',
+        result && result.message
+          ? result.message
+          : 'Unable to record attendance'
+      );
+    }
+
+    setTimeout(function() {
+      processing = false;
+    }, 300);
+  };
+
+  script.onerror = function() {
+    cleanup();
+    showStatus('error', 'Unable to connect to the attendance service.');
+    processing = false;
+  };
+
+  script.src =
+    API_URL +
+    '?action=scan' +
+    '&token=' + encodeURIComponent(decodedText) +
+    '&callback=' + encodeURIComponent(callbackName);
+
+  document.body.appendChild(script);
+}
+</script>
+
+</body>
+</html>
